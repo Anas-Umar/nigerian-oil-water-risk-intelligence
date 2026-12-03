@@ -7,6 +7,9 @@ import sys
 from . import __version__
 from . import config as C
 
+ w = sub.add_parser("webmap", help="build a standalone HTML map from a finished run")
+    w.add_argument("run_dir", help="outputs/<run id>")
+    w.add_argument("out_html", help="where to write the .html file")
 
 def _check_env() -> int:
     from .release import collect_versions
@@ -20,9 +23,6 @@ def _check_env() -> int:
     print("\nEnvironment looks complete.")
     return 0
 
-    w = sub.add_parser("webmap", help="build a standalone HTML map from a finished run")
-    w.add_argument("run_dir", help="outputs/<run id>")
-    w.add_argument("out_html", help="where to write the .html file")
 
 
 def build_parser() -> argparse.ArgumentParser:
