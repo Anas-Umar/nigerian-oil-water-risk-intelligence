@@ -240,8 +240,11 @@ def build_layer_gdf(spec: C.LayerSpec, prepared: gpd.GeoDataFrame,
                     rivers_full_m: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     g = prepared.copy().reset_index(drop=True)
     g_m = g.to_crs(C.ANALYSIS_CRS)
-    prox = compute_proximity(g_m, rivers_clipped_m)
-    prox_full = compute_proximity(g_m, rivers_full_m)
+        import os
+    _fast = os.environ.get("NOWRI_FAST_DISTANCE", "0") == "1"
+    _prox_fn = proximity.compute_proximity_fast if _fast else proximity.compute_proximity
+    prox = _prox_fn(g_m, rivers_clipped_m)
+    prox_full = _prox_fn(g_m, rivers_full_m)
 
     assigned = g["SPATIAL_STATE"].notna().to_numpy()
     d = prox["dist_m"].to_numpy(float)
