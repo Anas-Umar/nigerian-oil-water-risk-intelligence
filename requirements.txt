@@ -8,3 +8,4 @@ pandas>=2.0
 numpy>=1.26
 requests>=2.31
 matplotlib>=3.7
+folium>=0.15
