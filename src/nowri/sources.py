@@ -54,6 +54,11 @@ BROWSER_UA = {
 }
 
 
+def _cached(path: str) -> bool:
+    """True if a non-trivial local file already exists at ``path``."""
+    return os.path.exists(path) and os.path.getsize(path) > 0
+
+
 def download_file(url: str, dest: str, retries: int = 3, chunk: int = 8 << 20,
                   expect_zip: bool = False, min_bytes: int = 0, headers: Optional[dict] = None,
                   resume: bool = True) -> str:
@@ -125,11 +130,6 @@ def download_file(url: str, dest: str, retries: int = 3, chunk: int = 8 << 20,
             time.sleep(5 * attempt)
     raise RuntimeError(f"Could not download {url}: {last}")
 
-def _cached(path: str) -> bool:
-    """True if a non-trivial local file already exists at ``path``."""
-    return os.path.exists(path) and os.path.getsize(path) > 0
-                    
-
 
 def _licence_from_zenodo(md: dict) -> str:
     lic = md.get("license")
@@ -148,7 +148,8 @@ def _licence_from_zenodo(md: dict) -> str:
     return str(lic) if lic else "NOT FOUND IN API RESPONSE - read the Zenodo record page"
 
 
-def fetch_ogim(workdir: str, ogim_path: Optional[str] = None) -> dict:
+def fetch_ogim(workdir: str, ogim_path: Optional[str] = None,
+               skip_download: bool = False) -> dict:
     """Return provenance dict for OGIM, downloading and verifying if needed."""
     info = {
         "name": "Oil and Gas Infrastructure Mapping (OGIM) database",
@@ -190,6 +191,8 @@ def fetch_ogim(workdir: str, ogim_path: Optional[str] = None) -> dict:
             log.warning("Existing file has the wrong checksum; re-downloading.")
             os.remove(path)
     if not os.path.exists(path):
+        if skip_download:
+            raise FileNotFoundError(f"--skip-download set but OGIM is not cached at {path}")
         log.info("Downloading OGIM v3.0 (~3.4 GB) - this can take several minutes ...")
         download_file(download_url, path)
         got = md5_file(path)
@@ -200,7 +203,7 @@ def fetch_ogim(workdir: str, ogim_path: Optional[str] = None) -> dict:
     return info
 
 
-def fetch_hydrorivers(workdir: str) -> dict:
+def fetch_hydrorivers(workdir: str, skip_download: bool = False) -> dict:
     info = {
         "name": "HydroRIVERS", "version": "v1.0", "region": "Africa",
         "url": C.HYDRORIVERS_URL, "citation": C.HYDRORIVERS_CITATION,
@@ -218,6 +221,8 @@ def fetch_hydrorivers(workdir: str) -> dict:
     shps = glob.glob(os.path.join(folder, "**", C.HYDRORIVERS_SHP), recursive=True)
     if not shps:
         if not os.path.exists(zpath):
+            if skip_download:
+                raise FileNotFoundError("--skip-download set but HydroRIVERS zip is not cached.")
             log.info("Downloading HydroRIVERS Africa (~100 MB) ...")
             download_file(C.HYDRORIVERS_URL, zpath)
         with zipfile.ZipFile(zpath) as z:
@@ -269,7 +274,8 @@ def extract_tiles(zip_path: str, dest: str, pattern: str, _depth: int = 0) -> li
             f"Shapefile/zip names found (first 40): {sample}")
 
 
-def fetch_riveratlas(workdir: str, zip_path: Optional[str] = None) -> dict:
+def fetch_riveratlas(workdir: str, zip_path: Optional[str] = None,
+                     skip_download: bool = False) -> dict:
     """RiverATLAS v1.0 (HydroATLAS), Africa tiles. Provider licence: CC BY 4.0 (Collective Database).
 
     ``zip_path`` lets you supply the 2.55 GB shapefile zip yourself (for example from Google Drive)
@@ -299,6 +305,8 @@ def fetch_riveratlas(workdir: str, zip_path: Optional[str] = None) -> dict:
             if os.path.exists(zpath):
                 log.warning("Removing unusable earlier download %s (%d bytes).", zpath, os.path.getsize(zpath))
                 os.remove(zpath)
+            if skip_download:
+                raise FileNotFoundError("--skip-download set but RiverATLAS zip is not cached.")
             errors = []
             for url in (C.RIVERATLAS_URL, C.RIVERATLAS_API_URL):
                 log.info("Downloading RiverATLAS shapefiles (~2.55 GB, one-off) from %s ...", url)
@@ -326,10 +334,12 @@ def fetch_riveratlas(workdir: str, zip_path: Optional[str] = None) -> dict:
     return info
 
 
-def fetch_boundaries(workdir: str) -> dict:
+def fetch_boundaries(workdir: str, skip_download: bool = False) -> dict:
     meta = fetch_json(C.GEOBOUNDARIES_API)
     path = os.path.join(workdir, "nigeria_adm1_geoboundaries.geojson")
     if not os.path.exists(path):
+        if skip_download:
+            raise FileNotFoundError("--skip-download set but boundaries GeoJSON is not cached.")
         download_file(meta["gjDownloadURL"], path)
     return {
         "name": "geoBoundaries ADM1 (Nigeria)", "version": "gbOpen/current",
