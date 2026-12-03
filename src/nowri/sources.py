@@ -55,30 +55,54 @@ BROWSER_UA = {
 
 
 def download_file(url: str, dest: str, retries: int = 3, chunk: int = 8 << 20,
-                  expect_zip: bool = False, min_bytes: int = 0, headers: Optional[dict] = None) -> str:
-    """Stream a file to disk (atomic rename on success) and check that it is the file we asked for.
+                  expect_zip: bool = False, min_bytes: int = 0, headers: Optional[dict] = None,
+                  resume: bool = True) -> str:
+    """Stream a file to disk (atomic rename on success), with optional resume.
 
-    ``expect_zip`` rejects responses that do not start with the zip signature (typically an HTML
-    page from a bot-protection or error screen). ``min_bytes`` rejects truncated or tiny files.
+    ``expect_zip`` rejects responses that do not start with the zip signature.
+    ``min_bytes`` rejects truncated or tiny files. ``resume`` re-uses a
+    partially written ``.part`` file via an HTTP Range request.
     """
     os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
     tmp = dest + ".part"
     last = None
     for attempt in range(1, retries + 1):
         try:
-            with _requests().get(url, stream=True, timeout=120, headers=headers or UA,
+            existing = 0
+            mode = "wb"
+            if resume and os.path.exists(tmp) and attempt > 1:
+                existing = os.path.getsize(tmp)
+                if existing > 0:
+                    mode = "ab"
+                    hdrs = dict(headers or UA)
+                    hdrs["Range"] = f"bytes={existing}-"
+                else:
+                    hdrs = headers or UA
+            else:
+                hdrs = headers or UA
+
+            with _requests().get(url, stream=True, timeout=120, headers=hdrs,
                                  allow_redirects=True) as r:
-                r.raise_for_status()
-                total = int(r.headers.get("Content-Length", 0) or 0)
+                # If the server ignored the Range header, restart cleanly.
+                if existing and r.status_code == 200:
+                    log.warning("Server ignored Range; restarting download of %s.", url)
+                    mode, existing = "wb", 0
+                elif r.status_code == 206:
+                    log.info("Resuming %s at %d bytes.", url, existing)
+                else:
+                    r.raise_for_status()
+
+                total = int(r.headers.get("Content-Length", 0) or 0) + existing
                 blocks = r.iter_content(chunk_size=chunk)
                 first = next(blocks, b"")
-                if expect_zip and not first.startswith(b"PK"):
+                if existing == 0 and expect_zip and not first.startswith(b"PK"):
                     raise DownloadError(
                         f"{url} answered HTTP {r.status_code}, content-type {r.headers.get('Content-Type')!r}, "
                         f"{len(first)} bytes, which is not a zip file. First bytes: {first[:160]!r}")
                 done, t0, mark = len(first), time.time(), 0
-                with open(tmp, "wb") as f:
-                    f.write(first)
+                with open(tmp, mode) as f:
+                    if existing == 0:
+                        f.write(first)
                     for block in blocks:
                         f.write(block)
                         done += len(block)
@@ -94,12 +118,17 @@ def download_file(url: str, dest: str, retries: int = 3, chunk: int = 8 << 20,
         except DownloadError:
             if os.path.exists(tmp):
                 os.remove(tmp)
-            raise                      # a wrong answer will not improve by retrying
+            raise
         except Exception as exc:  # noqa: BLE001
             last = exc
             log.warning("download %s failed (attempt %d/%d): %s", url, attempt, retries, exc)
             time.sleep(5 * attempt)
     raise RuntimeError(f"Could not download {url}: {last}")
+
+def _cached(path: str) -> bool:
+    """True if a non-trivial local file already exists at ``path``."""
+    return os.path.exists(path) and os.path.getsize(path) > 0
+                    
 
 
 def _licence_from_zenodo(md: dict) -> str:
