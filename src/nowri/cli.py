@@ -7,9 +7,6 @@ import sys
 from . import __version__
 from . import config as C
 
- w = sub.add_parser("webmap", help="build a standalone HTML map from a finished run")
-    w.add_argument("run_dir", help="outputs/<run id>")
-    w.add_argument("out_html", help="where to write the .html file")
 
 def _check_env() -> int:
     from .release import collect_versions
@@ -24,13 +21,16 @@ def _check_env() -> int:
     return 0
 
 
-
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="nowri", description="NOWRI geospatial screening pipeline")
     p.add_argument("--version", action="version", version=f"nowri {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("check-env", help="print software versions and check required packages")
+
+    w = sub.add_parser("webmap", help="build a standalone HTML map from a finished run")
+    w.add_argument("run_dir", help="outputs/<run id>")
+    w.add_argument("out_html", help="where to write the .html file")
 
     k = sub.add_parser("package", help="build a Zenodo-ready release bundle from a finished 'state' run")
     k.add_argument("--run-dir", required=True, help="run folder, e.g. outputs/state_riveratlas_<timestamp>")
@@ -64,6 +64,11 @@ def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     if a.cmd == "check-env":
         return _check_env()
+    if a.cmd == "webmap":
+        from .webmap import make_webmap
+        out = make_webmap(a.run_dir, a.out_html)
+        print(f"Wrote {out}")
+        return 0
     if a.cmd == "package":
         from .bundle import BundleError, build_release_bundle
         try:
@@ -76,7 +81,9 @@ def main(argv=None) -> int:
     from .pipeline import run  # imported late: needs geopandas
     res = run(mode=a.mode, workdir=a.workdir, outdir=a.outdir, reports_dir=a.reports_dir,
               ogim_path=a.ogim_path, baseline_gpkg=a.baseline_gpkg, margin=a.margin,
-              skip_audit=a.skip_audit, river_source=a.river_source, riveratlas_zip=a.riveratlas_zip)
+              skip_audit=a.skip_audit, river_source=a.river_source,
+              riveratlas_zip=a.riveratlas_zip,
+              skip_download=getattr(a, "skip_download", False))
     return 0 if res["passed"] else 2
 
 
