@@ -1,0 +1,14 @@
+.git
+.github
+outputs/
+reports/
+release/
+data/raw/
+data/interim/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.gpkg
+*.html
