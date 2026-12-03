@@ -50,6 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--riveratlas-zip", default=None,
                    help="use this RiverATLAS shapefile zip (about 2.55 GB) instead of downloading it")
     r.add_argument("--skip-audit", action="store_true", help="skip the OGIM layer coverage audit")
+    r.add_argument("--skip-download", action="store_true",
+                   help="fail fast if any source file is not already cached (used by CI)")
 
     return p
 
