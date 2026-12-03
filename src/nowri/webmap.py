@@ -34,7 +34,9 @@ def make_webmap(run_dir: str, out_html: str) -> str:
         raise FileNotFoundError(f"No nowri_proximity_*.gpkg in {run_dir}")
 
     layers = list(gpd.list_layers(gpkg)["name"])
-    m = folium.Map(location=[5.25, 5.75], zoom_start=8, tiles="OpenStreetMap")
+    # CartoDB Positron: free, no key, works from local files
+    m = folium.Map(location=[5.25, 5.75], zoom_start=8,
+                   tiles="CartoDB positron", attr="© OpenStreetMap contributors, © CARTO")
 
     if "rivers" in layers:
         r = gpd.read_file(gpkg, layer="rivers").to_crs(4326)
