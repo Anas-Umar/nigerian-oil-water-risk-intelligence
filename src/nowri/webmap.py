@@ -35,8 +35,11 @@ def make_webmap(run_dir: str, out_html: str) -> str:
 
     layers = list(gpd.list_layers(gpkg)["name"])
     # CartoDB Positron: free, no key, works from local files
+        # Uses Esri's free light gray map - no API key required
+    import xyzservices.providers as xyz
+    gray_map = xyz.Esri.WorldGrayCanvas
     m = folium.Map(location=[5.25, 5.75], zoom_start=8,
-                   tiles="CartoDB positron", attr="© OpenStreetMap contributors, © CARTO")
+                   tiles=gray_map.build_url(), attr=gray_map.html_attribution)
 
     if "rivers" in layers:
         r = gpd.read_file(gpkg, layer="rivers").to_crs(4326)
