@@ -84,3 +84,71 @@ def band_counts(bands: Iterable) -> dict:
     s = pd.Series(list(bands), dtype="object").dropna()
     vc = s.value_counts()
     return {label: int(vc.get(label, 0)) for label in BAND_LABELS}
+
+
+# ---------------------------------------------------------------------------
+# Fast path: spatial-index nearest-river distance (Shapely STRtree).
+# Produces the SAME columns and dtype as compute_proximity(). Guarded by the
+# caller so the legacy regression path is unaffected.
+# ---------------------------------------------------------------------------
+def compute_proximity_fast(assets_m: "gpd.GeoDataFrame",
+                           rivers_m: "gpd.GeoDataFrame") -> "pd.DataFrame":
+    """STRtree-based replacement for compute_proximity().
+
+    Identical output schema; uses shapely.STRtree (Shapely >= 2.0) for
+    O(log m) nearest queries instead of O(n*m) sjoin_nearest. Falls back to
+    compute_proximity() if Shapely is too old.
+    """
+    import numpy as np
+    import pandas as pd
+    import geopandas as gpd
+    import shapely
+
+    if not hasattr(shapely, "STRtree"):
+        return compute_proximity(assets_m, rivers_m)
+
+    a = assets_m[["geometry"]].copy()
+    r = rivers_m[["HYRIV_ID", "geometry"]].copy()
+
+    geoms = np.asarray(r.geometry.values, dtype=object)
+    tree = shapely.STRtree(geoms)
+
+    n = len(a)
+    dist = np.full(n, np.nan, dtype=float)
+    matches = np.zeros(n, dtype=np.int64)
+    inter = np.zeros(n, dtype=bool)
+
+    a_geoms = np.asarray(a.geometry.values, dtype=object)
+
+    # 1) nearest distance + tie count per asset
+    for i in range(n):
+        g = a_geoms[i]
+        if g is None or g.is_empty:
+            continue
+        # nearest() returns index into `geoms`
+        idx = tree.nearest(g)
+        if idx is None or idx < 0:
+            continue
+        dmin = g.distance(geoms[idx])
+        # Count ties within 1e-9 m so behaviour matches sjoin_nearest grouping.
+        # (STRtree.query returns candidates; filter by exact distance.)
+        cand = tree.query(g, predicate=None)
+        if len(cand):
+            ds = np.array([g.distance(geoms[j]) for j in cand], dtype=float)
+            matches[i] = int((np.abs(ds - dmin) <= 1e-9).sum())
+        else:
+            matches[i] = 1
+        dist[i] = dmin
+
+    # 2) intersection flag (any river that intersects the asset)
+    hit = tree.query(a_geoms, predicate="intersects")
+    if hit is not None and len(hit) > 0:
+        inter[np.asarray(hit[0], dtype=np.int64)] = True
+
+    dist[inter] = 0.0
+
+    return pd.DataFrame({
+        "dist_m": dist,
+        "matches": matches,
+        "intersects": inter,
+    }, index=a.index)
