@@ -88,23 +88,20 @@ def band_counts(bands: Iterable) -> dict:
 
 # ---------------------------------------------------------------------------
 # Fast path: spatial-index nearest-river distance (Shapely STRtree).
-# Produces the SAME columns and dtype as compute_proximity(). Guarded by the
-# caller so the legacy regression path is unaffected.
+# Produces the SAME columns and dtype as pipeline.compute_proximity().
+# Guarded by the caller so the legacy regression path is unaffected.
 # ---------------------------------------------------------------------------
-def compute_proximity_fast(assets_m: "gpd.GeoDataFrame",
-                           rivers_m: "gpd.GeoDataFrame") -> "pd.DataFrame":
-    """STRtree-based replacement for compute_proximity().
+def compute_proximity_fast(assets_m, rivers_m):
+    """STRtree-based replacement for pipeline.compute_proximity().
 
     Identical output schema; uses shapely.STRtree (Shapely >= 2.0) for
-    O(log m) nearest queries instead of O(n*m) sjoin_nearest. Falls back to
-    compute_proximity() if Shapely is too old.
+    O(log m) nearest queries instead of O(n*m) sjoin_nearest. Falls back to the
+    pipeline's compute_proximity() if Shapely is too old.
     """
-    import numpy as np
-    import pandas as pd
-    import geopandas as gpd
     import shapely
 
     if not hasattr(shapely, "STRtree"):
+        from .pipeline import compute_proximity  # local import avoids circular import
         return compute_proximity(assets_m, rivers_m)
 
     a = assets_m[["geometry"]].copy()
@@ -125,13 +122,11 @@ def compute_proximity_fast(assets_m: "gpd.GeoDataFrame",
         g = a_geoms[i]
         if g is None or g.is_empty:
             continue
-        # nearest() returns index into `geoms`
         idx = tree.nearest(g)
         if idx is None or idx < 0:
             continue
         dmin = g.distance(geoms[idx])
         # Count ties within 1e-9 m so behaviour matches sjoin_nearest grouping.
-        # (STRtree.query returns candidates; filter by exact distance.)
         cand = tree.query(g, predicate=None)
         if len(cand):
             ds = np.array([g.distance(geoms[j]) for j in cand], dtype=float)
