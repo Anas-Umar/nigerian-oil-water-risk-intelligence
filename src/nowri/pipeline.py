@@ -377,8 +377,8 @@ def run(mode: str, workdir: str, outdir: str, reports_dir: str,
     else:
         s_hydro = sources.fetch_hydrorivers(workdir)
         river_paths = s_hydro["path"]
-    s_bound = sources.fetch_boundaries(workdir)
-    s_ogim = sources.fetch_ogim(workdir, ogim_path)
+    s_bound = sources.fetch_boundaries(workdir, skip_download=skip_download)
+    s_ogim = sources.fetch_ogim(workdir, ogim_path, skip_download=skip_download)
 
     # 2. Study area -----------------------------------------------------------
     states = load_states(s_bound["path"])
