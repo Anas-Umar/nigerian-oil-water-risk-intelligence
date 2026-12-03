@@ -34,17 +34,14 @@ def make_webmap(run_dir: str, out_html: str) -> str:
         raise FileNotFoundError(f"No nowri_proximity_*.gpkg in {run_dir}")
 
     layers = list(gpd.list_layers(gpkg)["name"])
-    # CartoDB Positron: free, no key, works from local files
-        # Uses Esri's free light gray map - no API key required
-    import xyzservices.providers as xyz
-    gray_map = xyz.Esri.WorldGrayCanvas
-    m = folium.Map(location=[5.25, 5.75], zoom_start=8,
-                   tiles=gray_map.build_url(), attr=gray_map.html_attribution)
+    
+    # SWITCHED TO ESRI SATELLITE: Works perfectly from a local file://
+    m = folium.Map(location=[5.25, 5.75], zoom_start=8, tiles="Esri.WorldImagery")
 
     if "rivers" in layers:
         r = gpd.read_file(gpkg, layer="rivers").to_crs(4326)
         folium.GeoJson(r[["geometry"]],
-                       style_function=lambda x: {"color": "#1f77b4", "weight": 1, "opacity": 0.6},
+                       style_function=lambda x: {"color": "#1f77b4", "weight": 1.5, "opacity": 0.7},
                        name="Rivers").add_to(m)
 
     for name in layers:
@@ -58,7 +55,7 @@ def make_webmap(run_dir: str, out_html: str) -> str:
             geom = row.geometry
             if geom is None or geom.is_empty:
                 continue
-            color = "#d62728" if bool(row.get("Intersects_mapped_river", False)) else "#ff7f0e"
+            color = "#FF0000" if bool(row.get("Intersects_mapped_river", False)) else "#FFFF00"
             if geom.geom_type == "Point":
                 folium.CircleMarker(
                     location=[geom.y, geom.x], radius=3,
@@ -71,12 +68,13 @@ def make_webmap(run_dir: str, out_html: str) -> str:
                      "geometry": geom.__geo_interface__,
                      "properties": {k: str(v) for k, v in row.items()
                                     if k != "geometry"}},
-                    style_function=lambda x, c=color: {"color": c, "weight": 1},
+                    style_function=lambda x, c=color: {"color": c, "weight": 2},
                     popup=folium.Popup(_popup(row)),
                 ).add_to(fg)
         fg.add_to(m)
 
-    folium.LayerControl(collapsed=False).add_to(m)
+    # Move layer control to the bottom left so it doesn't cover the map
+    folium.LayerControl(collapsed=False, position="bottomleft").add_to(m)
 
     os.makedirs(os.path.dirname(out_html) or ".", exist_ok=True)
     m.save(out_html)
