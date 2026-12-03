@@ -33,17 +33,15 @@ def make_webmap(run_dir: str, out_html: str) -> str:
     if gpkg is None:
         raise FileNotFoundError(f"No nowri_proximity_*.gpkg in {run_dir}")
 
-    layers = [n for n in gpd.list_layers(gpkg)["name"]]
+    layers = list(gpd.list_layers(gpkg)["name"])
     m = folium.Map(location=[5.25, 5.75], zoom_start=8, tiles="OpenStreetMap")
 
-    # Rivers first (background)
     if "rivers" in layers:
         r = gpd.read_file(gpkg, layer="rivers").to_crs(4326)
         folium.GeoJson(r[["geometry"]],
                        style_function=lambda x: {"color": "#1f77b4", "weight": 1, "opacity": 0.6},
                        name="Rivers").add_to(m)
 
-    # One FeatureGroup per asset layer so users can toggle
     for name in layers:
         if name == "rivers":
             continue
