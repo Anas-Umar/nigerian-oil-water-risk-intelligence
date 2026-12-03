@@ -1,7 +1,3 @@
-
-### 6. `ROADMAP.md`
-
-```markdown
 # NOWRI Roadmap
 
 The goal: a transparent, reproducible **screening** workflow that flags where
