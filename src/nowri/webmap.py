@@ -1,4 +1,3 @@
-%%writefile /content/nigerian-oil-water-risk-intelligence/src/nowri/webmap.py
 """Standalone interactive map for a finished NOWRI run.
 
 Usage:
