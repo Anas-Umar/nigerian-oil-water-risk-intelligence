@@ -1,4 +1,6 @@
 # NOWRI - Nigerian Oil-Water Risk Intelligence
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24783975.svg)](https://doi.org/10.5281/zenodo.24783975)
+
 
 [![tests](https://github.com/Anas-Umar/nigerian-oil-water-risk-intelligence/actions/workflows/tests.yml/badge.svg)](https://github.com/Anas-Umar/nigerian-oil-water-risk-intelligence/actions)
 
