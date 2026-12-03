@@ -372,7 +372,7 @@ def run(mode: str, workdir: str, outdir: str, reports_dir: str,
     # Order matters: rivers and boundaries first (they are the sources most likely to be blocked or missing),
     # and the 3.4 GB OGIM download last, so a problem is found in seconds instead of after a long download.
     if river_source == "riveratlas":
-        s_hydro = sources.fetch_riveratlas(workdir, riveratlas_zip)
+        s_hydro = sources.fetch_riveratlas(workdir, riveratlas_zip, skip_download=skip_download)
         river_paths = s_hydro["paths"]
     else:
         s_hydro = sources.fetch_hydrorivers(workdir)
